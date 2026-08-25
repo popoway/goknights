@@ -442,7 +442,7 @@ class _MyOptionsPageState extends State<MyOptionsPage> {
   }
 }
 
-_launchURL(String url) async {
+Future<void> _launchURL(String url) async {
   final Uri uri = Uri.parse(url);
   // launch in web browser
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {

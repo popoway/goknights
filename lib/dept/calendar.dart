@@ -55,7 +55,7 @@ class _MyCalendarPageState extends State<MyCalendarPage> {
           middle: Text(FlutterI18n.translate(context, "home.calendar")),
           trailing: CupertinoButton(
             padding: EdgeInsets.zero,
-            child: Icon(CupertinoIcons.share),
+            child: const Icon(CupertinoIcons.share),
             onPressed: () async {
               Share.share(await controller.currentUrl() as String,
                   subject: 'QC Calendar from GoKnights',

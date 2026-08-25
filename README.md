@@ -107,7 +107,7 @@ flutter build ios --release --no-codesign
 
 To build an Android app bundle for submission, run the following command:
 ```
-flutter build appbundle
+flutter build appbundle --dart-define="GOOGLE_MAPS_API_KEY=your_key_here"
 ```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

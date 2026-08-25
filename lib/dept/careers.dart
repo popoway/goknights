@@ -133,7 +133,7 @@ class _MyCareersPageState extends State<MyCareersPage> {
   }
 }
 
-_launchURL(String url) async {
+Future<void> _launchURL(String url) async {
   final Uri uri = Uri.parse(url);
   // launch in web browser, new window
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {

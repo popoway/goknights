@@ -9,7 +9,7 @@ import 'package:platform_maps_flutter/platform_maps_flutter.dart';
 import 'package:material_floating_search_bar_2/material_floating_search_bar_2.dart';
 
 class MyMapPage extends StatefulWidget {
-  const MyMapPage({Key? key, required this.title}) : super(key: key);
+  const MyMapPage({super.key, required this.title});
 
   final String title;
 

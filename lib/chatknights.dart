@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-import 'package:flutter_chat_types/flutter_chat_types.dart' as types;
+import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:http/http.dart' as http;
 
@@ -17,6 +17,9 @@ String randomString() {
   final values = List<int>.generate(16, (i) => random.nextInt(255));
   return base64UrlEncode(values);
 }
+
+// Matches the first http(s) URL found within a block of text.
+final RegExp _urlPattern = RegExp(r'https?://[^\s]+');
 
 // Define OpenAI API JSON request
 // sample request:
@@ -46,7 +49,7 @@ class OpenAIRequest {
 }
 
 class MyChatPage extends StatefulWidget {
-  const MyChatPage({Key? key}) : super(key: key);
+  const MyChatPage({super.key});
 
   @override
   State<MyChatPage> createState() => _MyChatPageState();
@@ -59,20 +62,31 @@ class _MyChatPageState extends State<MyChatPage> {
     nextTryExample();
   }
 
+  @override
+  void dispose() {
+    _chatController.dispose();
+    super.dispose();
+  }
+
   List<String> tryExamples = [];
   String tryExample = 'How do I join a club?';
 
-  final List<types.TextMessage> _messages = [];
-  final _user = const types.User(id: '82091008-a484-4a89-ae75-a22bf8d6f3ac');
-  final _bot = const types.User(
+  final _chatController = InMemoryChatController();
+  final _user = const User(id: '82091008-a484-4a89-ae75-a22bf8d6f3ac');
+  final _bot = const User(
       id: 'f3f0a4e1-9c0a-4f1a-8a4f-5e4d4c7b0f3a',
-      firstName: 'ChatKnights',
-      lastName: 'AI',
-      imageUrl:
+      name: 'ChatKnights AI',
+      imageSource:
           "https://github.com/popoway/goknights/blob/main/assets/icon/icon-scaled-128px.png?raw=true");
   final _endpoint = dotenv.env['OPENAI_API_ENDPOINT'];
   final _key = dotenv.env['OPENAI_API_KEY'];
   final _model = dotenv.env['OPENAI_API_MODEL'];
+
+  Future<User?> _resolveUser(UserID id) async {
+    if (id == _user.id) return _user;
+    if (id == _bot.id) return _bot;
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,159 +101,140 @@ class _MyChatPageState extends State<MyChatPage> {
       FlutterI18n.translate(context, "chat.try-example-5")
     ];
 
+    final baseTheme = isDarkMode ? ChatTheme.dark() : ChatTheme.light();
+    final theme = baseTheme.copyWith(
+      colors: baseTheme.colors.copyWith(primary: const Color(0xFFE71939)),
+    );
+
     return Scaffold(
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: theme.colors.surface,
+        // stand-in for the removed avatar-tap gesture that used to clear the chat
+        actions: [
+          IconButton(
+            icon: const Icon(CupertinoIcons.delete),
+            color: isDarkMode ? CupertinoColors.white : Colors.black,
+            onPressed: () => _showAlertDialog(context),
+          ),
+        ],
+      ),
       body: Chat(
-          messages: _messages,
-          onSendPressed: _handleSendPressed,
-          onAvatarTap: _handleAvatarTapped,
-          // when user double taps on message, select the entire text of that message
-          onMessageDoubleTap: _handleMessageDoubleTapped,
-          textMessageOptions: const TextMessageOptions(
-            onLinkPressed: _launchURL,
+        currentUserId: _user.id,
+        resolveUser: _resolveUser,
+        chatController: _chatController,
+        onMessageSend: _handleSendPressed,
+        onMessageTap: _handleMessageTapped,
+        onMessageLongPress: _handleMessageLongPressed,
+        theme: theme,
+        builders: Builders(
+          composerBuilder: (context) => Composer(
+            hintText: FlutterI18n.translate(context, "chat.placeholder"),
           ),
-          dateLocale: 'en_US',
-          usePreviewData: false, // disable link preview
-          user: _user,
-          showUserNames: true,
-          showUserAvatars: true,
-          theme: isDarkMode
-              ? const DarkChatTheme(
-                  backgroundColor: CupertinoColors.black,
-                  inputBackgroundColor: CupertinoColors.black,
-                  inputTextColor: CupertinoColors.lightBackgroundGray,
-                  inputContainerDecoration: BoxDecoration(
-                      color: CupertinoColors.black,
-                      border: Border(
-                          top: BorderSide(
-                              color: CupertinoColors.darkBackgroundGray))),
-                  primaryColor: Color(0xFFE71939),
-                  userAvatarNameColors: [Color(0xFFE71939)])
-              : const DefaultChatTheme(
-                  inputBackgroundColor: CupertinoColors.white,
-                  inputTextColor: CupertinoColors.darkBackgroundGray,
-                  inputContainerDecoration: BoxDecoration(
-                      color: CupertinoColors.white,
-                      border: Border(
-                          top: BorderSide(
-                              color: CupertinoColors.lightBackgroundGray))),
-                  primaryColor: Color(0xFFE71939),
-                  userAvatarNameColors: [Color(0xFFE71939)]),
-          l10n: ChatL10nEn(
-            inputPlaceholder:
-                FlutterI18n.translate(context, "chat.placeholder"),
+          emptyChatListBuilder: (context) =>
+              _buildEmptyState(context, isDarkMode),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context, bool isDarkMode) {
+    return GestureDetector(
+      onTap: () {
+        FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
+      },
+      onVerticalDragStart: (_) {
+        FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
+      },
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          const SizedBox(height: 64),
+          const CircleAvatar(
+            radius: 36,
+            backgroundImage: AssetImage('assets/icon/icon-scaled.png'),
           ),
-          emptyState: GestureDetector(
-            onTap: () {
-              FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
-            },
-            onVerticalDragStart: (_) {
-              FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                const SizedBox(height: 64),
-                const CircleAvatar(
-                  radius: 36,
-                  backgroundImage: AssetImage('assets/icon/icon-scaled.png'),
+          const SizedBox(height: 16),
+          // title: Welcome to ChatKnights
+          Text(
+            FlutterI18n.translate(context, "chat.title"),
+            style: TextStyle(
+              color: isDarkMode ? CupertinoColors.white : Colors.black,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+              width: 460,
+              child: Text(
+                FlutterI18n.translate(context, "chat.subtitle"),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDarkMode ? CupertinoColors.white : Colors.black,
+                  fontSize: 16,
                 ),
-                const SizedBox(height: 16),
-                // title: Welcome to ChatKnights
-                Text(
-                  FlutterI18n.translate(context, "chat.title"),
-                  style: TextStyle(
-                    color: isDarkMode ? CupertinoColors.white : Colors.black,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+              )),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${FlutterI18n.translate(context, "chat.try-it")}:',
+                style: TextStyle(
+                  color: isDarkMode ? CupertinoColors.white : Colors.black,
+                  fontSize: 16,
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  _handleSendPressed(tryExample);
+                },
+                child: Text(
+                  tryExample,
+                  style: const TextStyle(
+                    color: Color(0xFFE71939),
+                    fontSize: 16,
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                    width: 460,
-                    child: Text(
-                      FlutterI18n.translate(context, "chat.subtitle"),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color:
-                            isDarkMode ? CupertinoColors.white : Colors.black,
-                        fontSize: 16,
-                      ),
-                    )),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${FlutterI18n.translate(context, "chat.try-it")}:',
-                      style: TextStyle(
-                        color:
-                            isDarkMode ? CupertinoColors.white : Colors.black,
-                        fontSize: 16,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        _handleSendPressed(types.PartialText(text: tryExample));
-                      },
-                      child: Text(
-                        tryExample,
-                        style: const TextStyle(
-                          color: Color(0xFFE71939),
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ],
+              ),
+            ],
+          ),
+          // if devide height is less than 600, make a smaller sized box
+          MediaQuery.of(context).size.height < 760
+              ? const SizedBox(height: 70)
+              : const SizedBox(height: 140),
+          FittedBox(
+            fit: BoxFit.fitWidth,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  FlutterI18n.translate(context, "chat.disclaimer"),
+                  style: const TextStyle(
+                    color: CupertinoColors.inactiveGray,
+                    fontSize: 13,
+                  ),
                 ),
-                // if devide height is less than 600, make a smaller sized box
-                MediaQuery.of(context).size.height < 760
-                    ? const SizedBox(height: 70)
-                    : const SizedBox(height: 140),
-                FittedBox(
-                  fit: BoxFit.fitWidth,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        FlutterI18n.translate(context, "chat.disclaimer"),
-                        style: const TextStyle(
-                          color: CupertinoColors.inactiveGray,
-                          fontSize: 13,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          _launchURL(
-                              'https://github.com/popoway/goknights/wiki/Introducing-ChatKnights');
-                        },
-                        child: Text(
-                          FlutterI18n.translate(context, "button.learn-more"),
-                          style: const TextStyle(
-                            color: Color(0xFFE71939),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ],
+                TextButton(
+                  onPressed: () {
+                    _launchURL(
+                        'https://github.com/popoway/goknights/wiki/Introducing-ChatKnights');
+                  },
+                  child: Text(
+                    FlutterI18n.translate(context, "button.learn-more"),
+                    style: const TextStyle(
+                      color: Color(0xFFE71939),
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
             ),
-          )),
+          ),
+        ],
+      ),
     );
-  }
-
-  void _addMessage(types.TextMessage message) {
-    setState(() {
-      _messages.insert(0, message);
-    });
-  }
-
-  void _replaceMessage(types.TextMessage message) {
-    setState(() {
-      _messages.removeAt(0);
-      _messages.insert(0, message);
-    });
   }
 
   Future<http.Response> fetchCompletion(String partialRequest) async {
@@ -268,18 +263,18 @@ class _MyChatPageState extends State<MyChatPage> {
   ///
   /// userMessage: user's newest message to ChatKnights
   Future<String> _composeRequestJSON(
-      List<types.TextMessage> messages, String userMessage) async {
+      List<TextMessage> messages, String userMessage) async {
     OpenAIRequest msg = OpenAIRequest([]);
     // get content from assets/knowledgebase/system-message.txt
     Future<String> systemMessage = DefaultAssetBundle.of(context)
         .loadString('assets/knowledgebase/system-message.txt');
     systemMessage.then((value) {
       msg.messages.add({"role": "system", "content": value});
-      // from end to beginning of messages, append to msg
-      for (int i = messages.length - 1; i >= 0; i--) {
+      // messages are stored oldest-first; append them in that order
+      for (final message in messages) {
         msg.messages.add({
-          "role": messages[i].author.id == _user.id ? "user" : "assistant",
-          "content": messages[i].text
+          "role": message.authorId == _user.id ? "user" : "assistant",
+          "content": message.text
         });
       }
     });
@@ -287,93 +282,84 @@ class _MyChatPageState extends State<MyChatPage> {
     return jsonEncode(msg);
   }
 
-  void _handleSendPressed(types.PartialText message) {
+  void _handleSendPressed(String text) {
     // if message == "demo", show a demo message
-    if (message.text == "demo") {
-      var textMessage = types.TextMessage(
-        author: _user,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+    if (text == "demo") {
+      var textMessage = Message.text(
         id: randomString(),
+        authorId: _user.id,
+        createdAt: DateTime.now(),
         text: "Where is the tutoring center?",
-        showStatus: true,
-        status: types.Status.sent,
+        status: MessageStatus.sent,
       );
-      var textMessage2 = types.TextMessage(
-        author: _bot,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+      var textMessage2 = Message.text(
         id: randomString(),
+        authorId: _bot.id,
+        createdAt: DateTime.now(),
         text:
             "The Learning Commons, which includes the Academic Support Center and Peer Tutoring, is located in Kiely Hall 131. You can find more information about their services at https://www.qc.cuny.edu/academics/qclc/.",
       );
-      var textMessage3 = types.TextMessage(
-        author: _user,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+      var textMessage3 = Message.text(
         id: randomString(),
+        authorId: _user.id,
+        createdAt: DateTime.now(),
         text: "I need to swap a class.",
-        showStatus: true,
-        status: types.Status.sent,
+        status: MessageStatus.sent,
       );
-      var textMessage4 = types.TextMessage(
-        author: _bot,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+      var textMessage4 = Message.text(
         id: randomString(),
+        authorId: _bot.id,
+        createdAt: DateTime.now(),
         text:
             "You can swap a class using the CUNYfirst Schedule Builder at https://sb.cunyfirst.cuny.edu/. If you need help with CUNYfirst, you can contact the ITS Tech Helpdesk at I Building 200 or visit their website at https://support.qc.cuny.edu/.",
       );
-      _addMessage(textMessage);
-      _addMessage(textMessage2);
-      _addMessage(textMessage3);
-      _addMessage(textMessage4);
+      _chatController.insertMessage(textMessage);
+      _chatController.insertMessage(textMessage2);
+      _chatController.insertMessage(textMessage3);
+      _chatController.insertMessage(textMessage4);
       return;
     }
     // if the message is too short, tell the user to type more
-    else if (message.text.length < 7) {
-      var textMessage = types.TextMessage(
-        author: _user,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+    else if (text.length < 7) {
+      var textMessage = Message.text(
         id: randomString(),
-        text: message.text,
-        showStatus: false,
+        authorId: _user.id,
+        createdAt: DateTime.now(),
+        text: text,
       );
-      var textMessage2 = types.TextMessage(
-        author: _bot,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+      var textMessage2 = Message.text(
         id: randomString(),
+        authorId: _bot.id,
+        createdAt: DateTime.now(),
         text: FlutterI18n.translate(context, "chat.too-short"),
       );
-      _addMessage(textMessage);
-      _addMessage(textMessage2);
+      _chatController.insertMessage(textMessage);
+      _chatController.insertMessage(textMessage2);
       return;
     }
 
-    var textMessage = types.TextMessage(
-      author: _user,
-      createdAt: DateTime.now().millisecondsSinceEpoch,
+    var textMessage = Message.text(
       id: randomString(),
-      text: message.text,
-      showStatus: true,
-      status: types.Status.sending,
+      authorId: _user.id,
+      createdAt: DateTime.now(),
+      text: text,
+      status: MessageStatus.sending,
     );
 
-    _addMessage(textMessage);
+    _chatController.insertMessage(textMessage);
 
     Future.delayed(const Duration(milliseconds: 500), () async {
-      var textMessage2 = types.TextMessage(
-        author: _user,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
-        id: randomString(),
-        text: message.text,
-        showStatus: true,
-        status: types.Status.sent,
-      );
-      _replaceMessage(textMessage2);
+      var sentMessage = textMessage.copyWith(status: MessageStatus.sent);
+      _chatController.updateMessage(textMessage, sentMessage);
 
       // send message to Azure OpenAI API
       http.Response response;
       String responseContent = "Error: No response.";
       try {
+        final previousMessages =
+            _chatController.messages.whereType<TextMessage>().toList();
         response = await fetchCompletion(
-            await _composeRequestJSON(_messages, message.text));
+            await _composeRequestJSON(previousMessages, text));
         print(utf8.decode(response.bodyBytes));
         var responseJSON = jsonDecode(utf8.decode(response.bodyBytes));
         // sample response:
@@ -384,20 +370,28 @@ class _MyChatPageState extends State<MyChatPage> {
         responseContent = FlutterI18n.translate(context, "chat.error");
         // Handle the exception here
       }
-      var responseMessage = types.TextMessage(
-        author: _bot,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+      var responseMessage = Message.text(
         id: randomString(),
+        authorId: _bot.id,
+        createdAt: DateTime.now(),
         text: responseContent,
       );
 
-      _addMessage(responseMessage);
+      _chatController.insertMessage(responseMessage);
     });
   }
 
-  void _handleAvatarTapped(types.User user) {
-    print('Avatar tapped: ${user.firstName} ${user.lastName}');
-    _showAlertDialog(context);
+  void _handleMessageTapped(
+    BuildContext context,
+    Message message, {
+    required int index,
+    required TapUpDetails details,
+  }) {
+    if (message is! TextMessage) return;
+    final url = _urlPattern.firstMatch(message.text)?.group(0);
+    if (url != null) {
+      _launchURL(url);
+    }
   }
 
   void _showAlertDialog(BuildContext context) {
@@ -418,9 +412,7 @@ class _MyChatPageState extends State<MyChatPage> {
             isDestructiveAction: true,
             onPressed: () {
               // remove all messages
-              setState(() {
-                _messages.clear();
-              });
+              _chatController.setMessages([]);
               Navigator.pop(context);
             },
             child: const Text('Yes'),
@@ -431,28 +423,32 @@ class _MyChatPageState extends State<MyChatPage> {
     );
   }
 
-  void _handleMessageDoubleTapped(
-      BuildContext context, types.Message msg) async {
-    // cast msg to TextMessage
-    types.TextMessage textMessage = msg as types.TextMessage;
-    Clipboard.setData(ClipboardData(text: textMessage.text));
+  void _handleMessageLongPressed(
+    BuildContext context,
+    Message msg, {
+    required int index,
+    required LongPressStartDetails details,
+  }) async {
+    if (msg is! TextMessage) return;
+    Clipboard.setData(ClipboardData(text: msg.text));
     // add a new message to the chat
-    var textMessage2Id = randomString();
-    var textMessage2 = types.TextMessage(
-        id: textMessage2Id, text: 'Message copied!', author: _bot);
-    _addMessage(textMessage2);
+    var textMessage2 = Message.text(
+      id: randomString(),
+      authorId: _bot.id,
+      createdAt: DateTime.now(),
+      text: 'Message copied!',
+    );
+    _chatController.insertMessage(textMessage2);
     // remove the message
     Future.delayed(const Duration(milliseconds: 1000), () async {
-      setState(() {
-        _messages.removeWhere((element) => element.id == textMessage2Id);
-      });
+      _chatController.removeMessage(textMessage2);
     });
   }
 
   void nextTryExample() {
     Future.delayed(const Duration(milliseconds: 4000), () async {
       // randomly select a new try example
-      var rng = new Random();
+      var rng = Random();
       var newTryExample = tryExample;
       do {
         newTryExample = tryExamples[rng.nextInt(tryExamples.length)];
@@ -465,7 +461,7 @@ class _MyChatPageState extends State<MyChatPage> {
   }
 }
 
-_launchURL(String url) async {
+Future<void> _launchURL(String url) async {
   final Uri uri = Uri.parse(url);
   if (!await launchUrl(uri)) {
     throw Exception('Could not launch $url');

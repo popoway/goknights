@@ -125,7 +125,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
   }
 }
 
-_launchURL(String url) async {
+Future<void> _launchURL(String url) async {
   final Uri uri = Uri.parse(url);
   // launch in web browser
   if (!await launchUrl(uri)) {

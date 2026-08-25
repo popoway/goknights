@@ -110,7 +110,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
                           fontSize: 12)),
                   Container(
                     padding: const EdgeInsets.all(24),
-                    child: Text('Copyright © 2025 Ming Lei.',
+                    child: Text('Copyright © 2026 Ming Lei.',
                         style: TextStyle(
                             color: const CupertinoDynamicColor.withBrightness(
                               color: CupertinoColors.black,
@@ -178,7 +178,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
   }
 }
 
-_launchURL(String url) async {
+Future<void> _launchURL(String url) async {
   final Uri uri = Uri.parse(url);
   if (!await launchUrl(uri)) {
     throw Exception('Could not launch $url');
