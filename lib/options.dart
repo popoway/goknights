@@ -191,11 +191,11 @@ class _MyOptionsPageState extends State<MyOptionsPage> {
                         CupertinoIcons.mail,
                       ),
                       additionalInfo: const Text(
-                        '@qmail.cuny.edu',
+                        '@stu-mail.qc.cuny.edu',
                       ),
                       trailing: const CupertinoListTileChevron(),
                       onTap: () =>
-                          _launchURL('https://login.microsoftonline.com/'),
+                          _launchURL('https://outlook.com/login.cuny.edu'),
                     ),
                     CupertinoListTile.notched(
                       title: Text('Degreeworks', style: optionTextStyle),

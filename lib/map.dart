@@ -105,7 +105,8 @@ class _MyMapPageState extends State<MyMapPage> {
       position: const LatLng(40.7352096, -73.8160514),
       infoWindow: const InfoWindow(
         title: 'Jefferson Hall (JH)',
-        snippet: 'Office of Undergraduate Admissions\nWelcome Center',
+        snippet:
+            'Office of Admissions\nWelcome Center\nOffice of Financial Aid\nOffice of the Bursar',
       ),
     ),
     Marker(
@@ -175,7 +176,8 @@ class _MyMapPageState extends State<MyMapPage> {
       markerId: MarkerId('marker_bldg_dh'),
       position: const LatLng(40.737219, -73.817559),
       infoWindow: const InfoWindow(
-          title: 'Dining Hall (DH)', snippet: 'QC Hub\nPatio Room'),
+          title: 'Dining Hall (DH)',
+          snippet: 'Office of the Registrar\nPatio Room'),
     ),
     Marker(
       markerId: MarkerId('marker_bldg_ib'),

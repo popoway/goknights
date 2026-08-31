@@ -113,7 +113,7 @@ class _MyChatPageState extends State<MyChatPage> {
         // stand-in for the removed avatar-tap gesture that used to clear the chat
         actions: [
           IconButton(
-            icon: const Icon(CupertinoIcons.delete),
+            icon: const Icon(CupertinoIcons.pencil_slash),
             color: isDarkMode ? CupertinoColors.white : Colors.black,
             onPressed: () => _showAlertDialog(context),
           ),
@@ -130,6 +130,10 @@ class _MyChatPageState extends State<MyChatPage> {
         builders: Builders(
           composerBuilder: (context) => Composer(
             hintText: FlutterI18n.translate(context, "chat.placeholder"),
+            sendIcon: Icon(
+              CupertinoIcons.arrow_up_circle_fill,
+              color: const Color(0xFFE71939),
+            ),
           ),
           emptyChatListBuilder: (context) =>
               _buildEmptyState(context, isDarkMode),
@@ -147,7 +151,7 @@ class _MyChatPageState extends State<MyChatPage> {
         FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
       },
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const SizedBox(height: 64),
           const CircleAvatar(
@@ -200,10 +204,6 @@ class _MyChatPageState extends State<MyChatPage> {
               ),
             ],
           ),
-          // if devide height is less than 600, make a smaller sized box
-          MediaQuery.of(context).size.height < 760
-              ? const SizedBox(height: 70)
-              : const SizedBox(height: 140),
           FittedBox(
             fit: BoxFit.fitWidth,
             child: Row(
@@ -297,7 +297,7 @@ class _MyChatPageState extends State<MyChatPage> {
         authorId: _bot.id,
         createdAt: DateTime.now(),
         text:
-            "The Learning Commons, which includes the Academic Support Center and Peer Tutoring, is located in Kiely Hall 131. You can find more information about their services at https://www.qc.cuny.edu/academics/qclc/.",
+            "The QC Learning Commons, which includes the Academic Support Center on campus, is located in Kiely Hall 131. You can find more information about their services at https://www.qc.cuny.edu/academics/qclc/.",
       );
       var textMessage3 = Message.text(
         id: randomString(),
