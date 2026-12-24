@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 
 import 'home.dart';
 import 'onboarding.dart';
@@ -141,6 +142,7 @@ class MyApp extends StatelessWidget {
                     "--- Missing Key: $key, languageCode: ${locale?.languageCode}");
               },
             ),
+            material_ui.GlobalMaterialLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,

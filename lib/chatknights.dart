@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:http/http.dart' as http;
 
 // For the testing purposes, you should probably use https://pub.dev/packages/uuid.
@@ -64,6 +66,7 @@ class _MyChatPageState extends State<MyChatPage> {
 
   @override
   void dispose() {
+    _tryExampleTimer?.cancel();
     _chatController.dispose();
     super.dispose();
   }
@@ -72,6 +75,7 @@ class _MyChatPageState extends State<MyChatPage> {
   String tryExample = 'How do I join a club?';
 
   final _chatController = InMemoryChatController();
+  Timer? _tryExampleTimer;
   final _user = const User(id: '82091008-a484-4a89-ae75-a22bf8d6f3ac');
   final _bot = const User(
       id: 'f3f0a4e1-9c0a-4f1a-8a4f-5e4d4c7b0f3a',
@@ -119,120 +123,141 @@ class _MyChatPageState extends State<MyChatPage> {
           ),
         ],
       ),
-      body: Chat(
-        currentUserId: _user.id,
-        resolveUser: _resolveUser,
-        chatController: _chatController,
-        onMessageSend: _handleSendPressed,
-        onMessageTap: _handleMessageTapped,
-        onMessageLongPress: _handleMessageLongPressed,
-        theme: theme,
-        builders: Builders(
-          composerBuilder: (context) => Composer(
-            hintText: FlutterI18n.translate(context, "chat.placeholder"),
-            sendIcon: Icon(
-              CupertinoIcons.arrow_up_circle_fill,
-              color: const Color(0xFFE71939),
+      body: material_ui.Material(
+        color: theme.colors.surface,
+        child: Chat(
+          currentUserId: _user.id,
+          resolveUser: _resolveUser,
+          chatController: _chatController,
+          onMessageSend: _handleSendPressed,
+          onMessageTap: _handleMessageTapped,
+          onMessageLongPress: _handleMessageLongPressed,
+          theme: theme,
+          builders: Builders(
+            composerBuilder: (context) => Composer(
+              hintText: FlutterI18n.translate(context, "chat.placeholder"),
+              sendIcon: Icon(
+                CupertinoIcons.arrow_up_circle_fill,
+                color: const Color(0xFFE71939),
+              ),
+            ),
+            emptyChatListBuilder: (context) => Material(
+              color: theme.colors.surface,
+              child: _buildEmptyState(context, isDarkMode),
             ),
           ),
-          emptyChatListBuilder: (context) =>
-              _buildEmptyState(context, isDarkMode),
         ),
       ),
     );
   }
 
   Widget _buildEmptyState(BuildContext context, bool isDarkMode) {
-    return GestureDetector(
-      onTap: () {
-        FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
-      },
-      onVerticalDragStart: (_) {
-        FocusManager.instance.primaryFocus?.unfocus(); // hide keyboard
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(height: 64),
-          const CircleAvatar(
-            radius: 36,
-            backgroundImage: AssetImage('assets/icon/icon-scaled.png'),
-          ),
-          const SizedBox(height: 16),
-          // title: Welcome to ChatKnights
-          Text(
-            FlutterI18n.translate(context, "chat.title"),
-            style: TextStyle(
-              color: isDarkMode ? CupertinoColors.white : Colors.black,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-              width: 460,
-              child: Text(
-                FlutterI18n.translate(context, "chat.subtitle"),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isDarkMode ? CupertinoColors.white : Colors.black,
-                  fontSize: 16,
-                ),
-              )),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${FlutterI18n.translate(context, "chat.try-it")}:',
-                style: TextStyle(
-                  color: isDarkMode ? CupertinoColors.white : Colors.black,
-                  fontSize: 16,
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  _handleSendPressed(tryExample);
-                },
-                child: Text(
-                  tryExample,
-                  style: const TextStyle(
-                    color: Color(0xFFE71939),
-                    fontSize: 16,
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 32),
+                      const CircleAvatar(
+                        radius: 36,
+                        backgroundImage:
+                            AssetImage('assets/icon/icon-scaled.png'),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        FlutterI18n.translate(context, "chat.title"),
+                        style: TextStyle(
+                          color:
+                              isDarkMode ? CupertinoColors.white : Colors.black,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        FlutterI18n.translate(context, "chat.subtitle"),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color:
+                              isDarkMode ? CupertinoColors.white : Colors.black,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${FlutterI18n.translate(context, "chat.try-it")}:',
+                            style: TextStyle(
+                              color: isDarkMode
+                                  ? CupertinoColors.white
+                                  : Colors.black,
+                              fontSize: 16,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => _handleSendPressed(tryExample),
+                            child: Text(
+                              tryExample,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFFE71939),
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            FlutterI18n.translate(context, "chat.disclaimer"),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: CupertinoColors.inactiveGray,
+                              fontSize: 13,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              _launchURL(
+                                  'https://github.com/popoway/goknights/wiki/Introducing-ChatKnights');
+                            },
+                            child: Text(
+                              FlutterI18n.translate(
+                                  context, "button.learn-more"),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFFE71939),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          FittedBox(
-            fit: BoxFit.fitWidth,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  FlutterI18n.translate(context, "chat.disclaimer"),
-                  style: const TextStyle(
-                    color: CupertinoColors.inactiveGray,
-                    fontSize: 13,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    _launchURL(
-                        'https://github.com/popoway/goknights/wiki/Introducing-ChatKnights');
-                  },
-                  child: Text(
-                    FlutterI18n.translate(context, "button.learn-more"),
-                    style: const TextStyle(
-                      color: Color(0xFFE71939),
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -446,7 +471,8 @@ class _MyChatPageState extends State<MyChatPage> {
   }
 
   void nextTryExample() {
-    Future.delayed(const Duration(milliseconds: 4000), () async {
+    _tryExampleTimer?.cancel();
+    _tryExampleTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       // randomly select a new try example
       var rng = Random();
       var newTryExample = tryExample;
@@ -456,7 +482,6 @@ class _MyChatPageState extends State<MyChatPage> {
       setState(() {
         tryExample = newTryExample;
       });
-      nextTryExample(); // repeat
     });
   }
 }
