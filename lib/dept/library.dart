@@ -1,4 +1,5 @@
-import 'package:flutter/cupertino.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -20,17 +21,15 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
       color: CupertinoColors.black,
       darkColor: CupertinoColors.white,
     ).resolveFrom(context));
-    return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.systemGroupedBackground,
-      child: CustomScrollView(
+    return AdaptiveScaffold(
+      appBar: AdaptiveAppBar(title: widget.title),
+      backgroundColor:
+          CupertinoColors.systemGroupedBackground.resolveFrom(context),
+      body: SafeArea(
+          child: CustomScrollView(
         // A list of sliver widgets.
         slivers: <Widget>[
-          CupertinoSliverNavigationBar(
-            largeTitle: Text(FlutterI18n.translate(context, "home.library")),
-          ),
-          // This widget fills the remaining space in the viewport.
-          // Drag the scrollable area to collapse the CupertinoSliverNavigationBar.
-          SliverFillRemaining(
+          SliverToBoxAdapter(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.start,
               children: <Widget>[
@@ -120,7 +119,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

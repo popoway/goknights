@@ -79,6 +79,12 @@ Below are some brief instructions on setting up this project *locally*. To get a
 * [Azure OpenAI Service API](https://azure.microsoft.com/en-us/products/ai-services/openai-service) or Commercial [OpenAI API](https://platform.openai.com/) for ChatKnights dependencies
 * Your preferred code editor (I use [Visual Studio Code](https://code.visualstudio.com/))
 
+> The adaptive navigation uses native iOS 26+ toolbars and tab bars (including
+> iPhone Duo side-bar layouts), Cupertino controls on older iOS releases, and
+> Material navigation on Android. iOS builds require a deployment target of at
+> least 15.0. Keep both the `material_ui` and Flutter localization delegates:
+> the app still embeds widgets from both UI libraries.
+
 ### Installation
 
 1. Clone the repo
@@ -98,7 +104,11 @@ Below are some brief instructions on setting up this project *locally*. To get a
    OPENAI_API_KEY=your_api_key
    OPENAI_API_MODEL=gpt-4o-mini
    ```
-4. You're all set! Run the app with `flutter run` or your preferred editor.
+4. Run the app with `flutter run` or your preferred editor. Android builds also
+   need the Maps key as a Dart define:
+   ```sh
+   flutter run --dart-define="GOOGLE_MAPS_API_KEY=your_key_here"
+   ```
 
 To generate a _release_ build for iOS without codesign, run the following command:
 ```

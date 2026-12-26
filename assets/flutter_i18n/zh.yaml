@@ -136,6 +136,7 @@ news:
   op-eds: "专栏"
 
 chat:
+  clear-confirm: "删除所有消息？"
   title: "欢迎来到 ChatKnights"
   subtitle: "我是 CUNY Queens College 的人工智能聊天机器人，可以回答有关学术资源、学生生活等问题。"
   try-it: "试试"
@@ -174,12 +175,15 @@ aboutapp:
 
 button:
   cancel: "取消"
+  clear-chat: "清除聊天"
+  open-browser: "在浏览器中打开"
+  share: "分享"
   learn-more: "了解更多"
   search: "搜索"
 
 language:
   en_US: "English"
   es_ES: "Español"
-  zh_CN: "中文"
+  zh_CN: "简体中文"
   he_IL: "עברית"
   hi_IN: "हिन्दी"

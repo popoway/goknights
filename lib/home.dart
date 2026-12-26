@@ -1,13 +1,16 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:quick_actions/quick_actions.dart';
-import 'package:back_button_interceptor/back_button_interceptor.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'adaptive_layout.dart';
+import 'adaptive_route.dart';
 import 'chatknights.dart';
 import 'map.dart';
 import 'options.dart';
@@ -23,46 +26,62 @@ import 'dept/shuttle_map.dart';
 import 'dept/news.dart';
 
 class _TabInfo {
-  const _TabInfo(this.title, this.icon);
+  const _TabInfo(this.title, this.symbol, this.cupertinoIcon, this.icon);
   final String title;
+  final String symbol;
+  final IconData cupertinoIcon;
   final IconData icon;
 }
 
-class CupertinoTabBarDemo extends StatelessWidget {
+class CupertinoTabBarDemo extends StatefulWidget {
   const CupertinoTabBarDemo({super.key});
 
-  static var tabController = CupertinoTabController(initialIndex: 0);
-  static var currentTabIndex = 0;
+  @override
+  State<CupertinoTabBarDemo> createState() => _CupertinoTabBarDemoState();
+}
+
+class _CupertinoTabBarDemoState extends State<CupertinoTabBarDemo> {
+  final _navigatorKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
+  final _visitedTabs = <int>{0};
+  int _currentTabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final tabInfo = [
       _TabInfo(
         FlutterI18n.translate(context, "home.discover"),
+        'square.stack.3d.up',
         CupertinoIcons.layers_alt,
+        Icons.dashboard_outlined,
       ),
       _TabInfo(
         FlutterI18n.translate(context, "home.chat"),
+        'bubble.left.and.bubble.right',
         CupertinoIcons.chat_bubble_text,
+        Icons.chat_bubble_outline,
       ),
       _TabInfo(
         FlutterI18n.translate(context, "home.map"),
+        'map',
         CupertinoIcons.map,
+        Icons.map_outlined,
       ),
       _TabInfo(
         FlutterI18n.translate(context, "home.me"),
+        'person.crop.circle',
         CupertinoIcons.profile_circled,
+        Icons.account_circle_outlined,
       ),
     ];
     // set system navigation bar color and icon brightness for android
     var mySystemTheme =
         MediaQuery.of(context).platformBrightness == Brightness.light
-            ? SystemUiOverlayStyle.light.copyWith(
+            ? SystemUiOverlayStyle.dark.copyWith(
                 systemNavigationBarColor:
                     CupertinoTheme.of(context).barBackgroundColor,
                 systemNavigationBarIconBrightness: Brightness.dark,
               )
-            : SystemUiOverlayStyle.dark.copyWith(
+            : SystemUiOverlayStyle.light.copyWith(
                 systemNavigationBarColor:
                     CupertinoTheme.of(context).barBackgroundColor,
                 systemNavigationBarIconBrightness: Brightness.light,
@@ -74,46 +93,78 @@ class CupertinoTabBarDemo extends StatelessWidget {
       onWillPop: () async {
         if (Navigator.of(context).userGestureInProgress) {
           return false;
-        } else {
-          return true;
         }
+        final navigator = _navigatorKeys[_currentTabIndex].currentState;
+        if (navigator != null && await navigator.maybePop()) return false;
+        return true;
       },
       child: DefaultTextStyle(
         style: DefaultTextStyle.of(context).style.copyWith(fontSize: 17),
-        child: CupertinoTabScaffold(
+        child: AdaptiveScaffold(
+          // An empty app bar enables the native scaffold without adding a
+          // second toolbar above the active tab's own app bar.
+          appBar:
+              PlatformInfo.isIOS26OrHigher() ? const AdaptiveAppBar() : null,
+          backgroundColor: PlatformInfo.isIOS26OrHigher()
+              ? duoBackgroundColor(context)
+              : null,
           resizeToAvoidBottomInset: false,
-          restorationId: 'cupertino_tab_scaffold',
-          tabBar: CupertinoTabBar(
-            iconSize: 26,
+          extendBody: _currentTabIndex == 2 &&
+              PlatformInfo.isIOS26OrHigher() &&
+              MediaQuery.orientationOf(context) == Orientation.landscape &&
+              hasVerticalSystemBar(MediaQuery.viewPaddingOf(context)),
+          bottomNavigationBar: AdaptiveBottomNavigationBar(
+            useNativeBottomBar: true,
+            selectedIndex: _currentTabIndex,
             items: [
               for (final tabInfo in tabInfo)
-                BottomNavigationBarItem(
+                AdaptiveNavigationDestination(
                   label: tabInfo.title,
-                  icon: Icon(tabInfo.icon),
+                  icon: PlatformInfo.isIOS26OrHigher()
+                      ? tabInfo.symbol
+                      : PlatformInfo.isIOS
+                          ? tabInfo.cupertinoIcon
+                          : tabInfo.icon,
                 ),
             ],
             onTap: (tappedIndex) {
-              // print('tappedIndex: $tappedIndex');
-              // print('currentTabIndex: $currentTabIndex');
-              if (currentTabIndex == 0 && tappedIndex == 0) {
-                if (Navigator.of(myHomePageContext).canPop()) {
-                  Navigator.of(myHomePageContext).pop();
-                }
+              if (_currentTabIndex == 0 && tappedIndex == 0) {
+                _navigatorKeys[0].currentState?.maybePop();
               }
-              currentTabIndex = tappedIndex;
+              setState(() {
+                _currentTabIndex = tappedIndex;
+                _visitedTabs.add(tappedIndex);
+              });
             },
           ),
-          tabBuilder: (context, index) {
-            return CupertinoTabView(
-              restorationScopeId: 'cupertino_tab_view_$index',
-              defaultTitle: tabInfo[index].title,
-              builder: (context) => _CupertinoDemoTab(
-                title: tabInfo[index].title,
-                icon: tabInfo[index].icon,
-              ),
-            );
-          },
-          controller: tabController,
+          body: Padding(
+            padding: EdgeInsets.only(
+              bottom: _currentTabIndex != 2 && _currentTabIndex != 3
+                  ? nativeBottomBarInset(context)
+                  : 0,
+            ),
+            child: IndexedStack(
+              index: _currentTabIndex,
+              children: [
+                for (var index = 0; index < tabInfo.length; index++)
+                  if (_visitedTabs.contains(index))
+                    TickerMode(
+                      enabled: index == _currentTabIndex,
+                      child: Navigator(
+                        key: _navigatorKeys[index],
+                        onGenerateRoute: (_) => adaptivePageRoute<void>(
+                          builder: (context) => _CupertinoDemoTab(
+                            title: tabInfo[index].title,
+                            index: index,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -123,34 +174,30 @@ class CupertinoTabBarDemo extends StatelessWidget {
 class _CupertinoDemoTab extends StatelessWidget {
   const _CupertinoDemoTab({
     required this.title,
-    required this.icon,
+    required this.index,
   });
 
   final String title;
-  final IconData icon;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
-    if (icon == CupertinoIcons.layers_alt) {
+    if (index == 0) {
       return MyHomePage(title: title);
-    } else if (icon == CupertinoIcons.chat_bubble_text) {
+    } else if (index == 1) {
       return const MyChatPage();
-    } else if (icon == CupertinoIcons.map) {
+    } else if (index == 2) {
       return MyMapPage(title: title);
-    } else if (icon == CupertinoIcons.profile_circled) {
+    } else if (index == 3) {
       return MyOptionsPage(title: title);
     } else {
-      return Container(
-        child: const Text(
-          '\n\n\n\nempty tab',
-          textAlign: TextAlign.center,
-        ),
+      return const Text(
+        '\n\n\n\nempty tab',
+        textAlign: TextAlign.center,
       );
     }
   }
 }
-
-var myHomePageContext;
 
 /// This is the stateless widget that the main application instantiates.
 class MyHomePage extends StatefulWidget {
@@ -305,7 +352,7 @@ class _MyHomePageState extends State<MyHomePage> {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                CupertinoPageRoute(
+                adaptivePageRoute(
                   builder: (context) => MyShuttleMapPage(
                       title: FlutterI18n.translate(
                           context, "shuttle.shuttle-map")),
@@ -443,26 +490,10 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
-  bool myInterceptor(bool stopDefaultButtonEvent, RouteInfo info) {
-    // navigator pop
-    print("BACK BUTTON!"); // Do some stuff.
-    // if there are more than 1 routes, pop
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else {
-      // if there is only 1 route, exit app
-      SystemChannels.platform.invokeMethod<void>('SystemNavigator.pop');
-      return true;
-    }
-    return true;
-  }
-
   // String shortcut = 'no action set';
   @override
   void initState() {
     super.initState();
-
-    BackButtonInterceptor.add(myInterceptor);
 
     _role = _prefs.then((SharedPreferences prefs) {
       return prefs.getString('role') ?? 'current';
@@ -479,7 +510,7 @@ class _MyHomePageState extends State<MyHomePage> {
           // shortcut = 'action two';
           Navigator.push(
             context,
-            CupertinoPageRoute(
+            adaptivePageRoute(
                 builder: (context) => MyTutoringPage(
                     title: FlutterI18n.translate(context, "home.tutoring")),
                 title: FlutterI18n.translate(context, "home.tutoring")),
@@ -504,194 +535,202 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   @override
-  void dispose() {
-    BackButtonInterceptor.remove(myInterceptor);
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    myHomePageContext = context;
-
     // if landscape, show 5 icons per row; if portrait, show 3 icons per row
     final columnCount =
         MediaQuery.of(context).orientation == Orientation.landscape ? 5 : 3;
 
-    return CupertinoPageScaffold(
-      navigationBar: const CupertinoNavigationBar(
-        middle: Text('GoKnights'),
-      ),
-      child: AnimationLimiter(
-        child: GridView.count(
-            crossAxisCount: columnCount,
-            children: List.generate(
-              iconListCurrent.length,
-              (int index) {
-                return AnimationConfiguration.staggeredGrid(
-                  position: index,
-                  duration: const Duration(milliseconds: 375),
-                  columnCount: columnCount,
-                  child: ScaleAnimation(
-                    child: FadeInAnimation(
-                      child: Container(
-                        // margin: const EdgeInsets.all(10),
-                        color: const CupertinoDynamicColor.withBrightness(
-                          color: CupertinoColors.white,
-                          darkColor: CupertinoColors.black,
-                        ).resolveFrom(context),
-                        child: CupertinoButton(
-                          onPressed: () {
-                            if (iconListCurrent[index]['name'] == 'transfer') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyTransferPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.transfer")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.transfer")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'tutoring') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyTutoringPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.tutoring")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.tutoring")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'directory') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyDirectoryPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.directory")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.directory")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'calendar') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyCalendarPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.calendar")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.calendar")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'library') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyLibraryPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.library")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.library")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'advising') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyAdvisingPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.advising")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.advising")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'careers') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyCareersPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.careers")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.careers")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'student-life') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyStudentLifePage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.student-life")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.student-life")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'news') {
-                              Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (context) => MyNewsPage(
-                                        title: FlutterI18n.translate(
-                                            context, "home.news")),
-                                    title: FlutterI18n.translate(
-                                        context, "home.news")),
-                              );
-                            } else if (iconListCurrent[index]['name'] ==
-                                'timesheet') {
-                              _showTimesheetActionSheet(context);
-                            } else if (iconListCurrent[index]['name'] ==
-                                'counseling') {
-                              _showCounselingActionSheet(context);
-                            } else if (iconListCurrent[index]['name'] ==
-                                'shuttle') {
-                              _showShuttleActionSheet(context);
-                            } else if (iconListCurrent[index]['name'] ==
-                                'printing') {
-                              _showPrintingActionSheet(context);
-                            } else {
-                              _launchURL(iconListCurrent[index]['url']);
-                            }
-                          },
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              // if name is student life, show SA logo
-                              iconListCurrent[index]['name'] == 'student-life'
-                                  ? SvgPicture.asset(
-                                      'assets/icon/SALogo.svg',
-                                      height: 50,
-                                      semanticsLabel: 'SA Logo',
-                                    )
-                                  : Icon(
-                                      iconListCurrent[index]['icon'],
-                                      size: 50,
-                                      color: const Color(0xFFE71939),
+    return AdaptiveScaffold(
+      appBar: const AdaptiveAppBar(title: 'GoKnights'),
+      backgroundColor:
+          PlatformInfo.isIOS26OrHigher() ? duoBackgroundColor(context) : null,
+      body: SafeArea(
+        child: AnimationLimiter(
+          child: LayoutBuilder(builder: (context, constraints) {
+            final rowCount = (iconListCurrent.length / columnCount).ceil();
+            final minRowHeight =
+                82 + MediaQuery.textScalerOf(context).scale(20) * 2;
+            final fittedRowHeight =
+                rowCount == 0 ? 0.0 : constraints.maxHeight / rowCount;
+            return GridView.count(
+              crossAxisCount: columnCount,
+              mainAxisExtent: columnCount == 3 && rowCount > 0
+                  ? (fittedRowHeight < minRowHeight
+                      ? minRowHeight
+                      : fittedRowHeight)
+                  : null,
+              children: List.generate(
+                iconListCurrent.length,
+                (int index) {
+                  return AnimationConfiguration.staggeredGrid(
+                    position: index,
+                    duration: const Duration(milliseconds: 375),
+                    columnCount: columnCount,
+                    child: ScaleAnimation(
+                      child: FadeInAnimation(
+                        child: Container(
+                          // margin: const EdgeInsets.all(10),
+                          color: const CupertinoDynamicColor.withBrightness(
+                            color: CupertinoColors.white,
+                            darkColor: CupertinoColors.black,
+                          ).resolveFrom(context),
+                          child: CupertinoButton(
+                            onPressed: () {
+                              if (iconListCurrent[index]['name'] ==
+                                  'transfer') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyTransferPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.transfer")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.transfer")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'tutoring') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyTutoringPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.tutoring")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.tutoring")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'directory') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyDirectoryPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.directory")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.directory")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'calendar') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyCalendarPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.calendar")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.calendar")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'library') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyLibraryPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.library")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.library")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'advising') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyAdvisingPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.advising")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.advising")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'careers') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyCareersPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.careers")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.careers")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'student-life') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyStudentLifePage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.student-life")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.student-life")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'news') {
+                                Navigator.push(
+                                  context,
+                                  adaptivePageRoute(
+                                      builder: (context) => MyNewsPage(
+                                          title: FlutterI18n.translate(
+                                              context, "home.news")),
+                                      title: FlutterI18n.translate(
+                                          context, "home.news")),
+                                );
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'timesheet') {
+                                _showTimesheetActionSheet(context);
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'counseling') {
+                                _showCounselingActionSheet(context);
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'shuttle') {
+                                _showShuttleActionSheet(context);
+                              } else if (iconListCurrent[index]['name'] ==
+                                  'printing') {
+                                _showPrintingActionSheet(context);
+                              } else {
+                                _launchURL(iconListCurrent[index]['url']);
+                              }
+                            },
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                // if name is student life, show SA logo
+                                iconListCurrent[index]['name'] == 'student-life'
+                                    ? SvgPicture.asset(
+                                        'assets/icon/SALogo.svg',
+                                        height: 50,
+                                        semanticsLabel: 'SA Logo',
+                                      )
+                                    : Icon(
+                                        iconListCurrent[index]['icon'],
+                                        size: 50,
+                                        color: const Color(0xFFE71939),
+                                      ),
+                                // wrap text in FittedBox to prevent overflow
+                                FittedBox(
+                                  fit: BoxFit.fitWidth,
+                                  child: Text(
+                                    FlutterI18n.translate(context,
+                                        'home.${iconListCurrent[index]['name']}'),
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      color: Color(0xFFE71939),
                                     ),
-                              // wrap text in FittedBox to prevent overflow
-                              FittedBox(
-                                fit: BoxFit.fitWidth,
-                                child: Text(
-                                  FlutterI18n.translate(context,
-                                      'home.${iconListCurrent[index]['name']}'),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    color: Color(0xFFE71939),
+                                    textAlign: TextAlign.center,
                                   ),
-                                  textAlign: TextAlign.center,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
-            )),
+                  );
+                },
+              ),
+            );
+          }),
+        ),
       ),
     );
   }

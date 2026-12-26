@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -42,11 +42,11 @@ class _MyShuttleMapPageState extends State<MyShuttleMapPage> {
       ..loadRequest(Uri.parse(
           'https://queenscollegeshuttles.com/map?showHeader=0&route=3235&silent_disable_timeout=1'));
 
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: Text(FlutterI18n.translate(context, "shuttle.shuttle-map")),
+    return AdaptiveScaffold(
+      appBar: AdaptiveAppBar(
+        title: FlutterI18n.translate(context, "shuttle.shuttle-map"),
       ),
-      child: SafeArea(child: WebViewWidget(controller: controller)),
+      body: SafeArea(child: WebViewWidget(controller: controller)),
     );
   }
 }

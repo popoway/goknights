@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:back_button_interceptor/back_button_interceptor.dart';
 
 class AboutAppPage extends StatefulWidget {
   const AboutAppPage({super.key, required this.title});
@@ -33,22 +33,10 @@ class _AboutAppPageState extends State<AboutAppPage> {
     buildSignature: 'Unknown',
     installerStore: 'Unknown',
   );
-  bool myInterceptor(bool stopDefaultButtonEvent, RouteInfo info) {
-    Navigator.of(context).pop();
-    return true;
-  }
-
   @override
   void initState() {
     super.initState();
     _initPackageInfo();
-    BackButtonInterceptor.add(myInterceptor);
-  }
-
-  @override
-  void dispose() {
-    BackButtonInterceptor.remove(myInterceptor);
-    super.dispose();
   }
 
   Future<void> _initPackageInfo() async {
@@ -66,25 +54,15 @@ class _AboutAppPageState extends State<AboutAppPage> {
     // The Flutter framework has been optimized to make rerunning build methods
     // fast, so that you can just rebuild anything that needs updating rather
     // than having to individually change instances of widgets.
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: Text(widget.title),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              flex: MediaQuery.of(context).orientation == Orientation.portrait
-                  ? 3
-                  : 2,
-              child: Container(),
-            ),
-            Expanded(
-              flex: MediaQuery.of(context).orientation == Orientation.portrait
-                  ? 6
-                  : 10,
-              child: Column(
+    return AdaptiveScaffold(
+      appBar: AdaptiveAppBar(title: widget.title),
+      body: SafeArea(
+          child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Column(
                 children: <Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(20), // Image border
@@ -152,12 +130,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
                   ),
                 ],
               ),
-            ),
-            Expanded(
-              flex: MediaQuery.of(context).orientation == Orientation.portrait
-                  ? 3
-                  : 0,
-              child: Align(
+              Align(
                 // alignment: FractionalOffset.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10.0),
@@ -169,11 +142,11 @@ class _AboutAppPageState extends State<AboutAppPage> {
                           ).resolveFrom(context),
                           fontSize: 10)),
                 ), //Your widget here,
-              ),
-            )
-          ],
+              )
+            ],
+          ),
         ),
-      ),
+      )),
     );
   }
 }

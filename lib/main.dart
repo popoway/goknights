@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    hide GlobalCupertinoLocalizations;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -7,8 +8,11 @@ import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_localizations;
 import 'package:in_app_review/in_app_review.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 
 import 'home.dart';
 import 'onboarding.dart';
@@ -79,10 +83,6 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
     _initPackageInfo();
     // print(counter.toString());
     // if counter == 5 or 20, show review dialog
@@ -92,12 +92,12 @@ class MyApp extends StatelessWidget {
     }
     // set system navigation bar color and icon brightness for android
     var mySystemTheme = _brightness == Brightness.light
-        ? SystemUiOverlayStyle.light.copyWith(
+        ? SystemUiOverlayStyle.dark.copyWith(
             systemNavigationBarColor:
                 CupertinoTheme.of(context).barBackgroundColor,
             systemNavigationBarIconBrightness: Brightness.dark,
           )
-        : SystemUiOverlayStyle.dark.copyWith(
+        : SystemUiOverlayStyle.light.copyWith(
             systemNavigationBarColor:
                 CupertinoTheme.of(context).barBackgroundColor,
             systemNavigationBarIconBrightness: Brightness.light,
@@ -142,8 +142,11 @@ class MyApp extends StatelessWidget {
                     "--- Missing Key: $key, languageCode: ${locale?.languageCode}");
               },
             ),
+            ...material_ui.GlobalMaterialLocalizations.delegates,
             material_ui.GlobalMaterialLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
+            // The map search package still uses Flutter's Material widgets.
+            // ignore: deprecated_member_use
+            flutter_localizations.GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
@@ -176,7 +179,20 @@ class MyApp extends StatelessWidget {
             // The default locale
             return const Locale('en', 'US');
           },
-          builder: FlutterI18n.rootAppBuilder(),
+          builder: (context, child) {
+            return FlutterI18n.rootAppBuilder()(
+              context,
+              material_ui.Theme(
+                data: material_ui.ThemeData(
+                  colorScheme: material_ui.ColorScheme.fromSeed(
+                    seedColor: const Color(0xFFE71939),
+                    brightness: MediaQuery.platformBrightnessOf(context),
+                  ),
+                ),
+                child: AdaptiveToolbarHost(child: child!),
+              ),
+            );
+          },
           home: counter == 0
               ? const OnboardingPage()
               : const CupertinoTabBarDemo(),

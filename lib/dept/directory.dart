@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -86,19 +87,21 @@ class _MyDirectoryPageState extends State<MyDirectoryPage> {
       )
       ..loadRequest(Uri.parse('https://www.qc.cuny.edu/directory/'));
 
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: Text(FlutterI18n.translate(context, "home.directory")),
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          // open in external browser button
-          child: const Icon(CupertinoIcons.arrowshape_turn_up_right_circle),
-          onPressed: () {
-            _launchURL('https://www.qc.cuny.edu/directory/');
-          },
-        ),
+    return AdaptiveScaffold(
+      appBar: AdaptiveAppBar(
+        title: FlutterI18n.translate(context, "home.directory"),
+        actions: [
+          AdaptiveAppBarAction(
+            iosSymbol: 'safari',
+            icon: CupertinoIcons.arrowshape_turn_up_right_circle,
+            label: FlutterI18n.translate(context, "button.open-browser"),
+            onPressed: () {
+              _launchURL('https://www.qc.cuny.edu/directory/');
+            },
+          )
+        ],
       ),
-      child: SafeArea(
+      body: SafeArea(
         maintainBottomViewPadding: true,
         child: WebViewWidget(controller: controller),
         // search bar and webview

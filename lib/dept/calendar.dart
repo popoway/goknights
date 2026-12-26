@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -50,21 +51,27 @@ class _MyCalendarPageState extends State<MyCalendarPage> {
       ..loadRequest(Uri.parse(
           'https://www.calendarwiz.com/mobile.html?crd=queenscollege&nolognavbar=1&cid[]=all#'));
 
-    return CupertinoPageScaffold(
-        navigationBar: CupertinoNavigationBar(
-          middle: Text(FlutterI18n.translate(context, "home.calendar")),
-          trailing: CupertinoButton(
-            padding: EdgeInsets.zero,
-            child: const Icon(CupertinoIcons.share),
-            onPressed: () async {
-              Share.share(await controller.currentUrl() as String,
-                  subject: 'QC Calendar from GoKnights',
-                  // from the right edge of the screen
-                  sharePositionOrigin: Rect.fromLTWH(
-                      MediaQuery.of(context).size.width - 75, 0, 60, 70));
-            },
-          ),
+    return AdaptiveScaffold(
+        appBar: AdaptiveAppBar(
+          title: FlutterI18n.translate(context, "home.calendar"),
+          actions: [
+            AdaptiveAppBarAction(
+              iosSymbol: 'square.and.arrow.up',
+              icon: CupertinoIcons.share,
+              label: FlutterI18n.translate(context, "button.share"),
+              onPressed: () async {
+                Share.share(await controller.currentUrl() as String,
+                    subject: 'QC Calendar from GoKnights',
+                    // from the right edge of the screen
+                    sharePositionOrigin: Rect.fromLTWH(
+                        MediaQuery.of(context).size.width - 75, 0, 60, 70));
+              },
+            )
+          ],
         ),
-        child: SafeArea(child: WebViewWidget(controller: controller)));
+        body: SafeArea(
+            top: true,
+            minimum: const EdgeInsets.only(top: 16),
+            child: WebViewWidget(controller: controller)));
   }
 }

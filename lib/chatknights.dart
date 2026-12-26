@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -110,40 +111,41 @@ class _MyChatPageState extends State<MyChatPage> {
       colors: baseTheme.colors.copyWith(primary: const Color(0xFFE71939)),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: theme.colors.surface,
-        // stand-in for the removed avatar-tap gesture that used to clear the chat
+    return AdaptiveScaffold(
+      backgroundColor: theme.colors.surface,
+      appBar: AdaptiveAppBar(
+        title: FlutterI18n.translate(context, "home.chat"),
         actions: [
-          IconButton(
-            icon: const Icon(CupertinoIcons.pencil_slash),
-            color: isDarkMode ? CupertinoColors.white : Colors.black,
+          AdaptiveAppBarAction(
+            iosSymbol: 'trash',
+            icon: CupertinoIcons.trash,
+            label: FlutterI18n.translate(context, "button.clear-chat"),
             onPressed: () => _showAlertDialog(context),
           ),
         ],
       ),
-      body: material_ui.Material(
-        color: theme.colors.surface,
-        child: Chat(
-          currentUserId: _user.id,
-          resolveUser: _resolveUser,
-          chatController: _chatController,
-          onMessageSend: _handleSendPressed,
-          onMessageTap: _handleMessageTapped,
-          onMessageLongPress: _handleMessageLongPressed,
-          theme: theme,
-          builders: Builders(
-            composerBuilder: (context) => Composer(
-              hintText: FlutterI18n.translate(context, "chat.placeholder"),
-              sendIcon: Icon(
-                CupertinoIcons.arrow_up_circle_fill,
-                color: const Color(0xFFE71939),
+      body: SafeArea(
+        child: material_ui.Material(
+          color: theme.colors.surface,
+          child: Chat(
+            currentUserId: _user.id,
+            resolveUser: _resolveUser,
+            chatController: _chatController,
+            onMessageSend: _handleSendPressed,
+            onMessageTap: _handleMessageTapped,
+            onMessageLongPress: _handleMessageLongPressed,
+            theme: theme,
+            builders: Builders(
+              composerBuilder: (context) => Composer(
+                  hintText: FlutterI18n.translate(context, "chat.placeholder"),
+                  sendIcon: Icon(
+                    CupertinoIcons.arrow_up_circle_fill,
+                    color: const Color(0xFFE71939),
+                  )),
+              emptyChatListBuilder: (context) => Material(
+                color: theme.colors.surface,
+                child: _buildEmptyState(context, isDarkMode),
               ),
-            ),
-            emptyChatListBuilder: (context) => Material(
-              color: theme.colors.surface,
-              child: _buildEmptyState(context, isDarkMode),
             ),
           ),
         ),
@@ -420,31 +422,22 @@ class _MyChatPageState extends State<MyChatPage> {
   }
 
   void _showAlertDialog(BuildContext context) {
-    showCupertinoModalPopup<void>(
+    AdaptiveAlertDialog.show(
       context: context,
-      builder: (BuildContext context) => CupertinoAlertDialog(
-        title: const Text('Alert'),
-        content: const Text('Remove all messages?'),
-        actions: <CupertinoDialogAction>[
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: const Text('No'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () {
-              // remove all messages
-              _chatController.setMessages([]);
-              Navigator.pop(context);
-            },
-            child: const Text('Yes'),
-          ),
-        ],
-        insetAnimationDuration: const Duration(milliseconds: 50),
-      ),
+      title: FlutterI18n.translate(context, "button.clear-chat"),
+      message: FlutterI18n.translate(context, "chat.clear-confirm"),
+      actions: [
+        AlertAction(
+          title: FlutterI18n.translate(context, "button.cancel"),
+          style: AlertActionStyle.cancel,
+          onPressed: () {},
+        ),
+        AlertAction(
+          title: FlutterI18n.translate(context, "button.clear-chat"),
+          style: AlertActionStyle.destructive,
+          onPressed: () => _chatController.setMessages([]),
+        ),
+      ],
     );
   }
 

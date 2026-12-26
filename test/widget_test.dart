@@ -5,10 +5,12 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    hide GlobalCupertinoLocalizations;
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 
 import 'package:goknights/onboarding.dart';
 
@@ -29,7 +31,8 @@ void main() {
                     "--- Missing Key: $key, languageCode: ${locale?.languageCode}");
               },
             ),
-            GlobalMaterialLocalizations.delegate,
+            ...material_ui.GlobalMaterialLocalizations.delegates,
+            material_ui.GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
@@ -69,6 +72,27 @@ void main() {
       );
 
       await tester.pumpWidget(widget);
+    });
+
+    testWidgets('onboarding remains scrollable in landscape',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester
+          .pumpWidget(makeTesteableWidget(child: const OnboardingPage()));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.scrollUntilVisible(
+        find.text('Get Started'),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Get Started'), findsOneWidget);
     });
   });
 }

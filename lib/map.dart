@@ -1,12 +1,17 @@
 import 'dart:io';
-import 'package:flutter/cupertino.dart';
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as flutter_material;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:platform_maps_flutter/platform_maps_flutter.dart';
 import 'package:material_floating_search_bar_plus/material_floating_search_bar_plus.dart';
+
+import 'adaptive_layout.dart';
 
 class MyMapPage extends StatefulWidget {
   const MyMapPage({super.key, required this.title});
@@ -20,6 +25,12 @@ class MyMapPage extends StatefulWidget {
 class _MyMapPageState extends State<MyMapPage> {
   final FloatingSearchBarController _floatingSearchBarController =
       FloatingSearchBarController(); // declare controller to control search bar
+
+  CameraPosition _cameraPosition = const CameraPosition(
+    target: LatLng(40.736366, -73.819483),
+    zoom: 16.0,
+    bearing: 278.0,
+  );
 
   Set<Marker> markersCurrent = <Marker>{}; // empty set of markers
   final Set<Marker> markersAll = <Marker>{
@@ -243,14 +254,27 @@ class _MyMapPageState extends State<MyMapPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final needsStatusArea = PlatformInfo.isIOS26OrHigher() &&
+        MediaQuery.orientationOf(context) == Orientation.portrait;
+    // The hosted toolbar can replace the safe-area inset with its own top.
+    final statusAreaTop = needsStatusArea
+        ? MediaQueryData.fromView(View.of(context)).viewPadding.top
+        : 0.0;
+    return AdaptiveScaffold(
       resizeToAvoidBottomInset: false,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          buildCampusMap(),
-          buildFloatingSearchBar(),
-        ],
+      body: flutter_material.Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            buildCampusMap(),
+            SafeArea(
+              bottom: false,
+              minimum: EdgeInsets.only(top: statusAreaTop),
+              child: buildFloatingSearchBar(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -279,20 +303,28 @@ class _MyMapPageState extends State<MyMapPage> {
   }
 
   Widget buildCampusMap() {
+    final isVerticalBar = PlatformInfo.isIOS26OrHigher() &&
+        hasVerticalSystemBar(MediaQuery.viewPaddingOf(context));
+    final barInsets = isVerticalBar &&
+            MediaQuery.orientationOf(context) == Orientation.landscape
+        ? MediaQuery.viewPaddingOf(context)
+        : EdgeInsets.zero;
+    final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: isVerticalBar && !isDark
+          ? SystemUiOverlayStyle.dark
+          : SystemUiOverlayStyle.light,
       child: PlatformMap(
+        // Apple Maps fixes its button constraints when the native view is made.
+        key: ValueKey((barInsets.left, barInsets.right)),
         // top: if iOS then 64 otherwise 96
         padding: EdgeInsets.only(
             bottom: 64.0,
             top: Platform.isIOS ? 64.0 : 96.0,
-            left: 8.0,
-            right: 8.0),
-        initialCameraPosition: const CameraPosition(
-          target: LatLng(40.736366, -73.819483),
-          zoom: 16.0,
-          bearing: 278.0,
-        ),
+            left: 8.0 + barInsets.left,
+            right: 8.0 + barInsets.right),
+        initialCameraPosition: _cameraPosition,
+        onCameraMove: (position) => _cameraPosition = position,
         markers: markersCurrent,
         // draw campus boundary
         polygons: <Polygon>{
@@ -352,6 +384,7 @@ class _MyMapPageState extends State<MyMapPage> {
       hint: FlutterI18n.translate(context, "map.hint"),
       autocorrect: false,
       clearQueryOnClose: false,
+      margins: const EdgeInsets.fromLTRB(8, 6, 8, 0),
       borderRadius: const BorderRadius.all(Radius.circular(16)),
       scrollPadding: const EdgeInsets.only(top: 16, bottom: 56),
       transitionDuration: const Duration(milliseconds: 400),
